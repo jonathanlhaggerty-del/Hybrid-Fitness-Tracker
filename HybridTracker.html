@@ -1,0 +1,1181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Hybrid Tracker">
+  <meta name="theme-color" content="#1e293b">
+  <title>Hybrid Tracker</title>
+  
+  <!-- PWA Manifest -->
+  <link rel="manifest" href="data:application/json;base64,eyJuYW1lIjoiSHlicmlkIFRyYWNrZXIiLCJzaG9ydF9uYW1lIjoiSHlicmlkIiwiZGVzY3JpcHRpb24iOiI2LU1vbnRoIEdyZXlza3VsbCBMUCArIFJ1bm5pbmcgVHJhY2tlciIsInN0YXJ0X3VybCI6Ii8iLCJkaXNwbGF5Ijoic3RhbmRhbG9uZSIsImJhY2tncm91bmRfY29sb3IiOiIjMGYxNzJhIiwidGhlbWVfY29sb3IiOiIjMWUyOTNiIn0=">
+  
+  <!-- App Icon (base64 inline SVG as data URL) -->
+  <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxODAiIGhlaWdodD0iMTgwIiB2aWV3Qm94PSIwIDAgMTgwIDE4MCI+PHJlY3Qgd2lkdGg9IjE4MCIgaGVpZ2h0PSIxODAiIGZpbGw9IiMxZTI5M2IiIHJ4PSI0MCIvPjx0ZXh0IHg9IjkwIiB5PSIxMTAiIGZvbnQtZmFtaWx5PSJBcmlhbCIgZm9udC1zaXplPSI4MCIgZmlsbD0iIzNiODJmNiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+8J+PrjwvdGV4dD48L3N2Zz4=">
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body { 
+      margin: 0; 
+      padding: 0; 
+      background: #0f172a;
+      overscroll-behavior: none;
+    }
+    /* Hide scrollbar but allow scrolling */
+    ::-webkit-scrollbar { display: none; }
+    body { -ms-overflow-style: none; scrollbar-width: none; }
+    /* Safe area padding for notched phones */
+    .safe-bottom { padding-bottom: max(80px, calc(70px + env(safe-area-inset-bottom))); }
+    .nav-safe { padding-bottom: env(safe-area-inset-bottom); }
+    /* Prevent text selection on buttons */
+    button { -webkit-user-select: none; user-select: none; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  
+  <script type="text/babel">
+    const { useState, useEffect, useCallback } = React;
+    
+    // Lucide Icons
+    const Icon = ({ name, size = 24, className = "" }) => {
+      const ref = React.useRef(null);
+      useEffect(() => {
+        if (ref.current) {
+          ref.current.innerHTML = '';
+          const icon = lucide.createElement(lucide.icons[name]);
+          icon.setAttribute('width', size);
+          icon.setAttribute('height', size);
+          if (className) icon.setAttribute('class', className);
+          ref.current.appendChild(icon);
+        }
+      }, [name, size, className]);
+      return <span ref={ref} className={`inline-flex ${className}`} />;
+    };
+
+    // Storage wrapper (uses localStorage)
+    const storage = {
+      async get(key) {
+        try {
+          const value = localStorage.getItem(key);
+          return value ? { value } : null;
+        } catch (e) { return null; }
+      },
+      async set(key, value) {
+        try {
+          localStorage.setItem(key, value);
+          return { key, value };
+        } catch (e) { return null; }
+      }
+    };
+
+    // ============================================
+    // PLAN TEMPLATE - 26 WEEKS
+    // ============================================
+    const generatePlanTemplate = () => {
+      const plan = [];
+      
+      const weekTemplates = [
+        // Month 1: Foundation (Weeks 1-4)
+        { week: 1, easy: 35, long: 45, quality: { type: 'tempo', duration: 20, paceKey: 'tempo' }, miles: '11-13', phase: 'Foundation' },
+        { week: 2, easy: 35, long: 50, quality: { type: 'tempo', duration: 20, paceKey: 'tempo' }, miles: '12-14', phase: 'Foundation' },
+        { week: 3, easy: 40, long: 50, quality: { type: 'tempo', duration: 25, paceKey: 'tempo' }, miles: '13-15', phase: 'Foundation' },
+        { week: 4, easy: 30, long: 45, quality: { type: 'easy', note: 'Deload week - easy run only' }, miles: '10-12', phase: 'Foundation', deload: true },
+        
+        // Month 2: Base Building (Weeks 5-8)
+        { week: 5, easy: 35, long: 55, quality: { type: 'tempo', duration: 25, paceKey: 'tempo' }, miles: '14-16', phase: 'Base Building' },
+        { week: 6, easy: 40, long: 55, quality: { type: 'intervals', reps: 4, distance: 800, paceKey: 'interval800' }, miles: '14-16', phase: 'Base Building' },
+        { week: 7, easy: 40, long: 60, quality: { type: 'tempo', duration: 25, paceKey: 'tempo' }, miles: '15-17', phase: 'Base Building' },
+        { week: 8, easy: 30, long: 45, quality: { type: 'timetrial', distance: 1.5 }, miles: '12-14', phase: 'Base Building', timetrial: true },
+        
+        // Month 3: Build Phase (Weeks 9-12)
+        { week: 9, easy: 40, long: 60, quality: { type: 'intervals', reps: 5, distance: 800, paceKey: 'interval800' }, miles: '16-18', phase: 'Build' },
+        { week: 10, easy: 40, long: 65, quality: { type: 'intervals', reps: 6, distance: 400, paceKey: 'interval400' }, miles: '17-19', phase: 'Build' },
+        { week: 11, easy: 40, long: 65, quality: { type: 'tempo', duration: 25, paceKey: 'tempo' }, miles: '17-19', phase: 'Build' },
+        { week: 12, easy: 35, long: 50, quality: { type: 'timetrial', distance: 1.5 }, miles: '14-16', phase: 'Build', timetrial: true },
+        
+        // Month 4: Intensity (Weeks 13-17)
+        { week: 13, easy: 40, long: 70, quality: { type: 'intervals', reps: 5, distance: 800, paceKey: 'interval800' }, miles: '18-20', phase: 'Intensity' },
+        { week: 14, easy: 40, long: 70, quality: { type: 'intervals', reps: 8, distance: 400, paceKey: 'interval400' }, miles: '18-20', phase: 'Intensity' },
+        { week: 15, easy: 45, long: 75, quality: { type: 'tempo', duration: 30, paceKey: 'tempo' }, miles: '19-21', phase: 'Intensity' },
+        { week: 16, easy: 35, long: 55, quality: { type: 'timetrial', distance: 1.5 }, miles: '15-17', phase: 'Intensity', timetrial: true },
+        { week: 17, easy: 40, long: 75, quality: { type: 'intervals', reps: 6, distance: 800, paceKey: 'interval800' }, miles: '19-21', phase: 'Intensity' },
+        
+        // Month 5: Sharpen (Weeks 18-21)
+        { week: 18, easy: 45, long: 80, quality: { type: 'intervals', reps: 8, distance: 400, paceKey: 'interval400' }, miles: '20-22', phase: 'Sharpen' },
+        { week: 19, easy: 45, long: 80, quality: { type: 'tempo', duration: 30, paceKey: 'tempo' }, miles: '21-23', phase: 'Sharpen' },
+        { week: 20, easy: 45, long: 85, quality: { type: 'intervals', reps: 5, distance: 800, paceKey: 'interval800' }, miles: '21-23', phase: 'Sharpen' },
+        { week: 21, easy: 35, long: 60, quality: { type: 'timetrial', distance: 1.5 }, miles: '16-18', phase: 'Sharpen', timetrial: true },
+        
+        // Month 6: Peak & Test (Weeks 22-26)
+        { week: 22, easy: 45, long: 85, quality: { type: 'intervals', reps: 10, distance: 400, paceKey: 'interval400' }, miles: '22-24', phase: 'Peak' },
+        { week: 23, easy: 45, long: 90, quality: { type: 'tempo', duration: 35, paceKey: 'tempo' }, miles: '22-24', phase: 'Peak' },
+        { week: 24, easy: 40, long: 75, quality: { type: 'intervals', reps: 8, distance: 400, paceKey: 'interval400', note: 'Goal pace!' }, miles: '19-21', phase: 'Peak' },
+        { week: 25, easy: 35, long: 60, quality: { type: 'tempo', duration: 20, paceKey: 'tempo', note: 'Taper week' }, miles: '15-17', phase: 'Peak', deload: true },
+        { week: 26, easy: 25, long: 0, quality: { type: 'timetrial', distance: 1.5, note: 'GOAL TEST!' }, miles: '8-10', phase: 'Peak', timetrial: true, final: true },
+      ];
+
+      weekTemplates.forEach((week) => {
+        for (let day = 0; day < 7; day++) {
+          let workout = { week: week.week, dayOfWeek: day, weekData: week, phase: week.phase };
+          
+          switch(day) {
+            case 0: workout.type = 'liftA'; workout.name = 'Lift A'; workout.bikeOptional = true; break;
+            case 1: workout.type = 'easyRun'; workout.name = 'Easy Run'; workout.duration = week.easy; break;
+            case 2: workout.type = 'liftB'; workout.name = 'Lift B + Z1 Bike'; workout.bikeScheduled = true; break;
+            case 3: workout.type = 'quality'; workout.name = 'Quality Session'; workout.qualityDetails = week.quality; break;
+            case 4: workout.type = 'liftA'; workout.name = 'Lift A'; workout.bikeOptional = true; break;
+            case 5: workout.type = 'longRun'; workout.name = 'Long Run'; workout.duration = week.long; break;
+            case 6: workout.type = 'rest'; workout.name = 'Rest / Optional'; break;
+          }
+          plan.push(workout);
+        }
+      });
+      
+      return plan;
+    };
+
+    const PLAN_TEMPLATE = generatePlanTemplate();
+    const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+    const getDefaultState = () => ({
+      currentPlanIndex: 0,
+      planStartDate: new Date().toISOString().split('T')[0],
+      completedWorkouts: [],
+      liftingWeights: {
+        bench: 135, ohp: 75, squat: 155, deadlift: 205, rows: 95,
+        chinups: { assisted: true, weight: 65 },
+      },
+      timeTrials: [],
+      vdotPaces: { easy: '9:20-10:15', tempo: '7:50', interval400: '1:49', interval800: '3:38' },
+      weeklyBikeGoal: 150,
+    });
+
+    // ============================================
+    // MAIN APP
+    // ============================================
+    function HybridTracker() {
+      const [view, setView] = useState('today');
+      const [state, setState] = useState(null);
+      const [loading, setLoading] = useState(true);
+      const [showLogger, setShowLogger] = useState(false);
+      const [loggerType, setLoggerType] = useState(null);
+      const [selectedWorkout, setSelectedWorkout] = useState(null);
+      const [calendarWeek, setCalendarWeek] = useState(1);
+
+      useEffect(() => {
+        const loadState = async () => {
+          try {
+            const result = await storage.get('hybrid-tracker-state');
+            if (result && result.value) {
+              setState(JSON.parse(result.value));
+            } else {
+              setState(getDefaultState());
+            }
+          } catch (e) {
+            setState(getDefaultState());
+          }
+          setLoading(false);
+        };
+        loadState();
+      }, []);
+
+      const saveState = useCallback(async (newState) => {
+        setState(newState);
+        try {
+          await storage.set('hybrid-tracker-state', JSON.stringify(newState));
+        } catch (e) {
+          console.error('Failed to save:', e);
+        }
+      }, []);
+
+      const updateState = useCallback((updates) => {
+        const newState = { ...state, ...updates };
+        saveState(newState);
+      }, [state, saveState]);
+
+      if (loading || !state) {
+        return (
+          <div className="min-h-screen bg-slate-900 flex items-center justify-center">
+            <div className="text-white text-xl">Loading...</div>
+          </div>
+        );
+      }
+
+      const currentWorkout = PLAN_TEMPLATE[state.currentPlanIndex] || PLAN_TEMPLATE[PLAN_TEMPLATE.length - 1];
+
+      const openLogger = (type, workout = null) => {
+        setLoggerType(type);
+        setSelectedWorkout(workout || currentWorkout);
+        setShowLogger(true);
+      };
+
+      const closeLogger = () => {
+        setShowLogger(false);
+        setLoggerType(null);
+        setSelectedWorkout(null);
+      };
+
+      const advancePlan = () => {
+        if (state.currentPlanIndex < PLAN_TEMPLATE.length - 1) {
+          updateState({ currentPlanIndex: state.currentPlanIndex + 1 });
+        }
+      };
+
+      const goBackPlan = () => {
+        if (state.currentPlanIndex > 0) {
+          updateState({ currentPlanIndex: state.currentPlanIndex - 1 });
+        }
+      };
+
+      const getWeeklyMileage = (weekNum) => {
+        return state.completedWorkouts
+          .filter(w => w.week === weekNum && (w.type === 'easyRun' || w.type === 'longRun' || w.type === 'quality'))
+          .reduce((sum, w) => sum + (w.distance || 0), 0);
+      };
+
+      const getWeeklyBikeMinutes = (weekNum) => {
+        return state.completedWorkouts
+          .filter(w => w.week === weekNum && w.bikeMinutes)
+          .reduce((sum, w) => sum + w.bikeMinutes, 0);
+      };
+
+      const getTotalMileage = () => {
+        return state.completedWorkouts
+          .filter(w => w.type === 'easyRun' || w.type === 'longRun' || w.type === 'quality')
+          .reduce((sum, w) => sum + (w.distance || 0), 0);
+      };
+
+      const getPace = (paceKey) => state.vdotPaces[paceKey] || '—';
+
+      return (
+        <div className="min-h-screen bg-slate-900 text-white safe-bottom">
+          <header className="bg-slate-800 p-4 sticky top-0 z-40">
+            <h1 className="text-xl font-bold text-center text-blue-400">Hybrid Tracker</h1>
+            <p className="text-center text-slate-400 text-sm">Week {currentWorkout.week} of 26 • {currentWorkout.phase}</p>
+          </header>
+
+          <main className="p-4">
+            {view === 'today' && (
+              <TodayView 
+                currentWorkout={currentWorkout} state={state} openLogger={openLogger}
+                advancePlan={advancePlan} goBackPlan={goBackPlan}
+                getWeeklyMileage={getWeeklyMileage} getWeeklyBikeMinutes={getWeeklyBikeMinutes} getPace={getPace}
+              />
+            )}
+            {view === 'calendar' && (
+              <CalendarView 
+                state={state} calendarWeek={calendarWeek} setCalendarWeek={setCalendarWeek}
+                openLogger={openLogger} getWeeklyMileage={getWeeklyMileage}
+                getWeeklyBikeMinutes={getWeeklyBikeMinutes} getPace={getPace}
+              />
+            )}
+            {view === 'overview' && (
+              <OverviewView 
+                state={state} setCalendarWeek={setCalendarWeek} setView={setView}
+                getWeeklyMileage={getWeeklyMileage} getPace={getPace}
+              />
+            )}
+            {view === 'stats' && (
+              <StatsView state={state} getTotalMileage={getTotalMileage} getWeeklyMileage={getWeeklyMileage} />
+            )}
+            {view === 'settings' && (
+              <SettingsView state={state} updateState={updateState} />
+            )}
+          </main>
+
+          {showLogger && (
+            <WorkoutLogger
+              type={loggerType} workout={selectedWorkout} state={state}
+              updateState={updateState} onClose={closeLogger} advancePlan={advancePlan} getPace={getPace}
+            />
+          )}
+
+          <nav className="fixed bottom-0 left-0 right-0 bg-slate-800 border-t border-slate-700 flex justify-around py-2 nav-safe z-50">
+            {[
+              { id: 'today', icon: 'Dumbbell', label: 'Today' },
+              { id: 'calendar', icon: 'Calendar', label: 'Week' },
+              { id: 'overview', icon: 'Eye', label: 'Plan' },
+              { id: 'stats', icon: 'BarChart3', label: 'Stats' },
+              { id: 'settings', icon: 'Settings', label: 'Settings' },
+            ].map(tab => (
+              <button key={tab.id} onClick={() => setView(tab.id)} 
+                className={`flex flex-col items-center px-2 ${view === tab.id ? 'text-blue-400' : 'text-slate-400'}`}>
+                <Icon name={tab.icon} size={22} />
+                <span className="text-xs mt-1">{tab.label}</span>
+              </button>
+            ))}
+          </nav>
+        </div>
+      );
+    }
+
+    // ============================================
+    // QUALITY SESSION DISPLAY
+    // ============================================
+    function QualitySessionDisplay({ quality, getPace, size = 'normal' }) {
+      if (!quality) return null;
+      const textSize = size === 'small' ? 'text-xs' : 'text-sm';
+      
+      if (quality.type === 'tempo') {
+        return (
+          <div className={textSize}>
+            <p className="font-semibold text-orange-400">{quality.duration} min tempo @ {getPace('tempo')}/mi</p>
+            {quality.note && <p className="text-yellow-400 text-xs">{quality.note}</p>}
+          </div>
+        );
+      } else if (quality.type === 'intervals') {
+        return (
+          <div className={textSize}>
+            <p className="font-semibold text-orange-400">{quality.reps} × {quality.distance}m @ {getPace(quality.paceKey)}</p>
+            <p className="text-slate-400 text-xs">{quality.distance === 400 ? '90 sec' : '2-2.5 min'} rest</p>
+            {quality.note && <p className="text-yellow-400 text-xs">{quality.note}</p>}
+          </div>
+        );
+      } else if (quality.type === 'timetrial') {
+        return (
+          <div className={textSize}>
+            <p className="font-semibold text-yellow-400">1.5 Mile Time Trial</p>
+            {quality.note && <p className="text-yellow-300 font-bold">{quality.note}</p>}
+          </div>
+        );
+      } else if (quality.type === 'easy') {
+        return <div className={textSize}><p className="text-slate-400">{quality.note || 'Easy run'}</p></div>;
+      }
+      return null;
+    }
+
+    // ============================================
+    // TODAY VIEW
+    // ============================================
+    function TodayView({ currentWorkout, state, openLogger, advancePlan, goBackPlan, getWeeklyMileage, getWeeklyBikeMinutes, getPace }) {
+      const weekMileage = getWeeklyMileage(currentWorkout.week);
+      const weekBikeMinutes = getWeeklyBikeMinutes(currentWorkout.week);
+      
+      const renderWorkoutDetails = () => {
+        switch(currentWorkout.type) {
+          case 'liftA':
+            return (
+              <div className="space-y-2 text-sm">
+                <p>• Bench / OHP: 3×5 (alternating)</p>
+                <p>• Chinups / Rows: 3×5 (alternating)</p>
+                <p>• Squats: 3×5</p>
+                <p className="text-slate-400 mt-2">Last set is AMRAP. +2.5 lbs upper, +5 lbs lower if 5+ reps.</p>
+                {currentWorkout.bikeOptional && <p className="text-slate-400">+ Optional Z1 Bike</p>}
+              </div>
+            );
+          case 'liftB':
+            return (
+              <div className="space-y-2 text-sm">
+                <p>• Bench / OHP: 3×5 (alternating)</p>
+                <p>• Chinups / Rows: 3×5 (alternating)</p>
+                <p>• Deadlifts: 1×5</p>
+                <p className="text-slate-400 mt-2">Last set is AMRAP.</p>
+                <p className="text-green-400">+ Z1 Bike: 20-30 min (scheduled)</p>
+              </div>
+            );
+          case 'easyRun':
+            return (
+              <div className="space-y-2 text-sm">
+                <p>• Duration: <span className="font-semibold">{currentWorkout.duration} min</span> at Z2</p>
+                <p>• Target Pace: <span className="text-blue-400">{getPace('easy')}/mi</span></p>
+                <p className="text-slate-400">Keep it conversational. Optional strides after.</p>
+              </div>
+            );
+          case 'longRun':
+            return (
+              <div className="space-y-2 text-sm">
+                <p>• Duration: <span className="font-semibold">{currentWorkout.duration} min</span> at Z2</p>
+                <p>• Target Pace: <span className="text-blue-400">{getPace('easy')}/mi</span></p>
+                <p className="text-slate-400">Same easy effort, just longer. Optional strides.</p>
+              </div>
+            );
+          case 'quality':
+            return (
+              <div className="space-y-3">
+                <div className="bg-slate-700 rounded-lg p-3">
+                  <p className="text-xs text-slate-400 mb-1">Today's Session:</p>
+                  <QualitySessionDisplay quality={currentWorkout.qualityDetails} getPace={getPace} />
+                </div>
+                {currentWorkout.qualityDetails?.type === 'tempo' && (
+                  <p className="text-slate-400 text-sm">10-15 min warm-up and cool-down. "Comfortably hard".</p>
+                )}
+                {currentWorkout.qualityDetails?.type === 'intervals' && (
+                  <p className="text-slate-400 text-sm">10-15 min warm-up and cool-down.</p>
+                )}
+                {currentWorkout.qualityDetails?.type === 'timetrial' && (
+                  <p className="text-slate-400 text-sm">10-15 min warm-up, then all out. Update VDOT paces after!</p>
+                )}
+              </div>
+            );
+          case 'rest':
+            return (
+              <div className="space-y-2 text-sm">
+                <p>Rest day - or choose:</p>
+                <p>• Easy run (30-40 min)</p>
+                <p>• Z1 bike (30-45 min)</p>
+                <p>• Extra lift session</p>
+              </div>
+            );
+          default: return null;
+        }
+      };
+
+      return (
+        <div className="space-y-4">
+          <div className="flex justify-between items-center">
+            <button onClick={goBackPlan} className="text-slate-400 p-2"><Icon name="ChevronLeft" size={24} /></button>
+            <span className="text-slate-400">Day {state.currentPlanIndex + 1} of {PLAN_TEMPLATE.length}</span>
+            <button onClick={advancePlan} className="text-slate-400 p-2"><Icon name="ChevronRight" size={24} /></button>
+          </div>
+
+          <div className="bg-slate-800 rounded-lg p-4">
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <p className="text-slate-400 text-sm">{DAY_NAMES[currentWorkout.dayOfWeek]}</p>
+                <h2 className="text-xl font-bold">{currentWorkout.name}</h2>
+              </div>
+              <div className={`px-3 py-1 rounded-full text-sm ${
+                currentWorkout.type.includes('lift') ? 'bg-purple-600' :
+                currentWorkout.type === 'quality' ? 'bg-orange-600' :
+                currentWorkout.type === 'rest' ? 'bg-slate-600' : 'bg-blue-600'
+              }`}>Week {currentWorkout.week}</div>
+            </div>
+            {renderWorkoutDetails()}
+            <button onClick={() => openLogger(currentWorkout.type, currentWorkout)}
+              className="w-full mt-4 bg-blue-600 hover:bg-blue-700 py-3 rounded-lg font-semibold flex items-center justify-center gap-2">
+              <Icon name="Plus" size={20} /> Log This Workout
+            </button>
+          </div>
+
+          <div className="bg-slate-800 rounded-lg p-4">
+            <h3 className="font-semibold mb-3 text-slate-300">Or log a different workout:</h3>
+            <div className="grid grid-cols-3 gap-2">
+              <button onClick={() => openLogger('liftA')} className="bg-purple-700 py-2 px-3 rounded text-sm">Lift A</button>
+              <button onClick={() => openLogger('liftB')} className="bg-purple-700 py-2 px-3 rounded text-sm">Lift B</button>
+              <button onClick={() => openLogger('easyRun')} className="bg-blue-700 py-2 px-3 rounded text-sm">Easy Run</button>
+              <button onClick={() => openLogger('longRun')} className="bg-blue-700 py-2 px-3 rounded text-sm">Long Run</button>
+              <button onClick={() => openLogger('quality')} className="bg-orange-700 py-2 px-3 rounded text-sm">Quality</button>
+              <button onClick={() => openLogger('bike')} className="bg-green-700 py-2 px-3 rounded text-sm">Z1 Bike</button>
+            </div>
+          </div>
+
+          <div className="bg-slate-800 rounded-lg p-4">
+            <h3 className="font-semibold mb-3">Week {currentWorkout.week} Summary</h3>
+            <div className="grid grid-cols-2 gap-4 text-sm">
+              <div>
+                <p className="text-slate-400">Running Miles</p>
+                <p className="text-xl font-bold">{weekMileage.toFixed(1)} mi</p>
+                <p className="text-slate-500 text-xs">Target: {currentWorkout.weekData.miles}</p>
+              </div>
+              <div>
+                <p className="text-slate-400">Z1 Bike</p>
+                <p className="text-xl font-bold">{weekBikeMinutes} min</p>
+                <p className="text-slate-500 text-xs">Goal: {state.weeklyBikeGoal} min</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-slate-800 rounded-lg p-4">
+            <h3 className="font-semibold mb-3">Current Working Weights</h3>
+            <div className="grid grid-cols-2 gap-3 text-sm">
+              {['bench', 'ohp', 'squat', 'deadlift', 'rows'].map(lift => (
+                <div key={lift} className="flex justify-between">
+                  <span className="text-slate-400 capitalize">{lift}:</span>
+                  <span>{state.liftingWeights[lift]} lbs</span>
+                </div>
+              ))}
+              <div className="flex justify-between">
+                <span className="text-slate-400">Chinups:</span>
+                <span>{state.liftingWeights.chinups.assisted ? `-${state.liftingWeights.chinups.weight}` : `+${state.liftingWeights.chinups.weight}`} lbs</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================
+    // CALENDAR VIEW
+    // ============================================
+    function CalendarView({ state, calendarWeek, setCalendarWeek, openLogger, getWeeklyMileage, getWeeklyBikeMinutes, getPace }) {
+      const weekWorkouts = PLAN_TEMPLATE.filter(w => w.week === calendarWeek);
+      const weekMileage = getWeeklyMileage(calendarWeek);
+      const weekBikeMinutes = getWeeklyBikeMinutes(calendarWeek);
+      
+      const isCompleted = (workout) => {
+        const idx = PLAN_TEMPLATE.indexOf(workout);
+        return state.completedWorkouts.some(w => w.planIndex === idx);
+      };
+
+      const getCompletedData = (workout) => {
+        const idx = PLAN_TEMPLATE.indexOf(workout);
+        return state.completedWorkouts.find(w => w.planIndex === idx);
+      };
+
+      const getPhaseColor = (phase) => {
+        const colors = { 'Foundation': 'bg-green-700', 'Base Building': 'bg-green-600', 'Build': 'bg-blue-600', 
+          'Intensity': 'bg-purple-600', 'Sharpen': 'bg-yellow-600', 'Peak': 'bg-red-600' };
+        return colors[phase] || 'bg-slate-600';
+      };
+
+      const phase = weekWorkouts[0]?.phase || 'Foundation';
+
+      return (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between bg-slate-800 rounded-lg p-3">
+            <button onClick={() => setCalendarWeek(Math.max(1, calendarWeek - 1))} className="p-2 text-slate-400">
+              <Icon name="ChevronLeft" size={24} />
+            </button>
+            <div className="text-center">
+              <p className="font-bold text-lg">Week {calendarWeek}</p>
+              <span className={`text-xs px-2 py-1 rounded ${getPhaseColor(phase)}`}>{phase}</span>
+            </div>
+            <button onClick={() => setCalendarWeek(Math.min(26, calendarWeek + 1))} className="p-2 text-slate-400">
+              <Icon name="ChevronRight" size={24} />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="bg-slate-800 rounded-lg p-3 text-center">
+              <p className="text-slate-400 text-sm">Miles</p>
+              <p className="text-xl font-bold">{weekMileage.toFixed(1)}</p>
+              <p className="text-xs text-slate-500">Target: {weekWorkouts[0]?.weekData.miles}</p>
+            </div>
+            <div className="bg-slate-800 rounded-lg p-3 text-center">
+              <p className="text-slate-400 text-sm">Bike</p>
+              <p className="text-xl font-bold">{weekBikeMinutes} min</p>
+              <p className="text-xs text-slate-500">Goal: {state.weeklyBikeGoal} min</p>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            {weekWorkouts.map((workout, idx) => {
+              const completed = isCompleted(workout);
+              const data = getCompletedData(workout);
+              
+              return (
+                <div key={idx} className={`bg-slate-800 rounded-lg p-3 ${completed ? 'border border-green-600' : ''}`}>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3 flex-1">
+                      {completed && <Icon name="Check" size={20} className="text-green-500" />}
+                      <div className="flex-1 min-w-0">
+                        <p className="text-slate-400 text-xs">{DAY_NAMES[workout.dayOfWeek]}</p>
+                        <p className={`font-semibold ${completed ? 'text-green-400' : ''}`}>{workout.name}</p>
+                        {workout.type === 'quality' && <QualitySessionDisplay quality={workout.qualityDetails} getPace={getPace} size="small" />}
+                        {workout.type === 'easyRun' && <p className="text-xs text-slate-400">{workout.duration} min @ {getPace('easy')}/mi</p>}
+                        {workout.type === 'longRun' && workout.duration > 0 && <p className="text-xs text-slate-400">{workout.duration} min @ {getPace('easy')}/mi</p>}
+                        {data?.distance > 0 && <p className="text-xs text-blue-400">{data.distance.toFixed(2)} mi logged</p>}
+                        {data?.bikeMinutes > 0 && <p className="text-xs text-green-400">+{data.bikeMinutes} min bike</p>}
+                      </div>
+                    </div>
+                    {!completed && (
+                      <button onClick={() => openLogger(workout.type, workout)} className="bg-slate-700 px-3 py-1 rounded text-sm">Log</button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="bg-slate-800 rounded-lg p-3">
+            <p className="text-slate-400 text-sm mb-2">Jump to week:</p>
+            <div className="flex flex-wrap gap-1">
+              {[...Array(26)].map((_, i) => (
+                <button key={i} onClick={() => setCalendarWeek(i + 1)}
+                  className={`w-8 h-8 rounded text-xs ${
+                    calendarWeek === i + 1 ? 'bg-blue-600' : 
+                    Math.floor(state.currentPlanIndex / 7) + 1 === i + 1 ? 'bg-green-700' : 'bg-slate-700'
+                  }`}>{i + 1}</button>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================
+    // OVERVIEW VIEW
+    // ============================================
+    function OverviewView({ state, setCalendarWeek, setView, getWeeklyMileage, getPace }) {
+      const phases = [
+        { name: 'Month 1: Foundation', weeks: [1, 2, 3, 4], color: 'bg-green-700', borderColor: 'border-green-600' },
+        { name: 'Month 2: Base Building', weeks: [5, 6, 7, 8], color: 'bg-green-600', borderColor: 'border-green-500' },
+        { name: 'Month 3: Build', weeks: [9, 10, 11, 12], color: 'bg-blue-600', borderColor: 'border-blue-500' },
+        { name: 'Month 4: Intensity', weeks: [13, 14, 15, 16, 17], color: 'bg-purple-600', borderColor: 'border-purple-500' },
+        { name: 'Month 5: Sharpen', weeks: [18, 19, 20, 21], color: 'bg-yellow-600', borderColor: 'border-yellow-500' },
+        { name: 'Month 6: Peak', weeks: [22, 23, 24, 25, 26], color: 'bg-red-600', borderColor: 'border-red-500' },
+      ];
+
+      const getWeekTemplate = (weekNum) => PLAN_TEMPLATE.filter(w => w.week === weekNum)[0]?.weekData;
+      const currentWeek = Math.floor(state.currentPlanIndex / 7) + 1;
+      const goToWeek = (weekNum) => { setCalendarWeek(weekNum); setView('calendar'); };
+
+      return (
+        <div className="space-y-4">
+          <div className="bg-slate-800 rounded-lg p-4">
+            <h2 className="font-bold text-lg mb-2">6-Month Training Plan</h2>
+            <p className="text-slate-400 text-sm">Tap any week to see details. You're on Week {currentWeek}.</p>
+          </div>
+
+          <div className="bg-slate-800 rounded-lg p-3">
+            <h3 className="font-semibold text-sm mb-2 text-blue-400">Your VDOT Paces</h3>
+            <div className="grid grid-cols-4 gap-2 text-xs">
+              {[['Easy', 'easy'], ['Tempo', 'tempo'], ['400m', 'interval400'], ['800m', 'interval800']].map(([label, key]) => (
+                <div key={key} className="text-center">
+                  <p className="text-slate-400">{label}</p>
+                  <p className="font-semibold">{getPace(key)}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {phases.map((phase, phaseIdx) => (
+            <div key={phaseIdx} className={`rounded-lg overflow-hidden border ${phase.borderColor}`}>
+              <div className={`${phase.color} px-3 py-2`}>
+                <h3 className="font-bold text-sm">{phase.name}</h3>
+              </div>
+              <div className="bg-slate-800">
+                <div className="grid grid-cols-12 text-xs text-slate-400 px-2 py-1 border-b border-slate-700">
+                  <div className="col-span-1">Wk</div>
+                  <div className="col-span-2">Easy</div>
+                  <div className="col-span-2">Long</div>
+                  <div className="col-span-5">Quality Session</div>
+                  <div className="col-span-2 text-right">Miles</div>
+                </div>
+                {phase.weeks.map(weekNum => {
+                  const template = getWeekTemplate(weekNum);
+                  if (!template) return null;
+                  const weekMileage = getWeeklyMileage(weekNum);
+                  const isCurrent = weekNum === currentWeek;
+                  
+                  return (
+                    <div key={weekNum} onClick={() => goToWeek(weekNum)}
+                      className={`grid grid-cols-12 text-xs px-2 py-2 border-b border-slate-700 cursor-pointer hover:bg-slate-700
+                        ${isCurrent ? 'bg-blue-900 bg-opacity-50' : ''} ${weekNum < currentWeek ? 'opacity-70' : ''}`}>
+                      <div className="col-span-1 font-bold">{weekNum}{isCurrent && <span className="ml-1 text-blue-400">◀</span>}</div>
+                      <div className="col-span-2">{template.easy}m</div>
+                      <div className="col-span-2">{template.long > 0 ? `${template.long}m` : '—'}</div>
+                      <div className="col-span-5">
+                        {template.quality.type === 'tempo' && <span className="text-orange-400">{template.quality.duration}m tempo</span>}
+                        {template.quality.type === 'intervals' && <span className="text-orange-400">{template.quality.reps}×{template.quality.distance}m</span>}
+                        {template.quality.type === 'timetrial' && <span className="text-yellow-400 font-semibold">TIME TRIAL</span>}
+                        {template.quality.type === 'easy' && <span className="text-slate-400">Deload</span>}
+                        {template.quality.note && template.quality.type !== 'easy' && <span className="text-yellow-400 ml-1">★</span>}
+                      </div>
+                      <div className="col-span-2 text-right">
+                        {weekMileage > 0 ? <span className="text-green-400">{weekMileage.toFixed(1)}</span> : <span className="text-slate-500">{template.miles}</span>}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    // ============================================
+    // STATS VIEW
+    // ============================================
+    function StatsView({ state, getTotalMileage, getWeeklyMileage }) {
+      const totalMileage = getTotalMileage();
+      const totalBikeMinutes = state.completedWorkouts.reduce((sum, w) => sum + (w.bikeMinutes || 0), 0);
+      const liftCount = state.completedWorkouts.filter(w => w.type === 'liftA' || w.type === 'liftB').length;
+      const easyRuns = state.completedWorkouts.filter(w => w.type === 'easyRun' && w.pace).slice(-10);
+
+      return (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            {[
+              { icon: 'Activity', value: totalMileage.toFixed(1), label: 'Total Miles', color: 'text-blue-400' },
+              { icon: 'Bike', value: `${Math.floor(totalBikeMinutes / 60)}h ${totalBikeMinutes % 60}m`, label: 'Total Bike', color: 'text-green-400' },
+              { icon: 'Dumbbell', value: liftCount, label: 'Lift Sessions', color: 'text-purple-400' },
+              { icon: 'Award', value: state.timeTrials.length, label: 'Time Trials', color: 'text-yellow-400' },
+            ].map((stat, idx) => (
+              <div key={idx} className="bg-slate-800 rounded-lg p-4 text-center">
+                <Icon name={stat.icon} size={28} className={`mx-auto ${stat.color} mb-2`} />
+                <p className="text-2xl font-bold">{stat.value}</p>
+                <p className="text-slate-400 text-sm">{stat.label}</p>
+              </div>
+            ))}
+          </div>
+
+          {state.timeTrials.length > 0 && (
+            <div className="bg-slate-800 rounded-lg p-4">
+              <h3 className="font-semibold mb-3 flex items-center gap-2">
+                <Icon name="Timer" size={20} className="text-yellow-400" /> Time Trials
+              </h3>
+              <div className="space-y-2">
+                {state.timeTrials.map((tt, idx) => (
+                  <div key={idx} className="flex justify-between items-center border-b border-slate-700 pb-2">
+                    <span className="text-slate-400">Week {tt.week}</span>
+                    <span className="font-bold text-lg">{tt.time}</span>
+                    <span className="text-slate-400 text-sm">{tt.date}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="bg-slate-800 rounded-lg p-4">
+            <h3 className="font-semibold mb-3">Current Working Weights</h3>
+            <div className="space-y-2">
+              {['bench', 'ohp', 'squat', 'deadlift', 'rows'].map(lift => (
+                <div key={lift} className="flex justify-between items-center">
+                  <span className="capitalize text-slate-400">{lift}</span>
+                  <span className="font-bold">{state.liftingWeights[lift]} lbs</span>
+                </div>
+              ))}
+              <div className="flex justify-between items-center">
+                <span className="text-slate-400">Chinups</span>
+                <span className="font-bold">{state.liftingWeights.chinups.assisted ? `${state.liftingWeights.chinups.weight} lbs assisted` : `+${state.liftingWeights.chinups.weight} lbs`}</span>
+              </div>
+            </div>
+          </div>
+
+          {easyRuns.length > 0 && (
+            <div className="bg-slate-800 rounded-lg p-4">
+              <h3 className="font-semibold mb-3">Recent Easy Run Paces</h3>
+              <div className="space-y-1">
+                {easyRuns.map((run, idx) => (
+                  <div key={idx} className="flex justify-between text-sm">
+                    <span className="text-slate-400">Week {run.week}</span>
+                    <span>{run.pace}/mi</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="bg-slate-800 rounded-lg p-4">
+            <h3 className="font-semibold mb-3">Weekly Mileage</h3>
+            <div className="flex items-end gap-1 h-32">
+              {[...Array(26)].map((_, i) => {
+                const miles = getWeeklyMileage(i + 1);
+                const height = Math.min((miles / 25) * 100, 100);
+                return (
+                  <div key={i} className="flex-1 flex flex-col items-center">
+                    <div className="w-full bg-blue-600 rounded-t" style={{ height: `${height}%`, minHeight: miles > 0 ? '4px' : '0' }} />
+                    {(i + 1) % 4 === 0 && <span className="text-xs text-slate-500 mt-1">{i + 1}</span>}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================
+    // SETTINGS VIEW
+    // ============================================
+    function SettingsView({ state, updateState }) {
+      const [editingWeights, setEditingWeights] = useState(false);
+      const [tempWeights, setTempWeights] = useState({ ...state.liftingWeights });
+      const [editingPaces, setEditingPaces] = useState(false);
+      const [tempPaces, setTempPaces] = useState({ ...state.vdotPaces });
+
+      const saveWeights = () => { updateState({ liftingWeights: tempWeights }); setEditingWeights(false); };
+      const savePaces = () => { updateState({ vdotPaces: tempPaces }); setEditingPaces(false); };
+      const resetProgress = () => { if (confirm('Reset ALL progress?')) updateState(getDefaultState()); };
+
+      return (
+        <div className="space-y-4">
+          <div className="bg-slate-800 rounded-lg p-4">
+            <div className="flex justify-between items-center mb-3">
+              <h3 className="font-semibold">VDOT Training Paces</h3>
+              {!editingPaces ? (
+                <button onClick={() => { setTempPaces({...state.vdotPaces}); setEditingPaces(true); }} className="text-blue-400"><Icon name="Edit2" size={18} /></button>
+              ) : (
+                <button onClick={savePaces} className="text-green-400"><Icon name="Save" size={18} /></button>
+              )}
+            </div>
+            
+            {editingPaces ? (
+              <div className="space-y-3">
+                {[['Easy Pace (per mile)', 'easy', '9:20-10:15'], ['Tempo Pace (per mile)', 'tempo', '7:50'], ['400m Interval Pace', 'interval400', '1:49'], ['800m Interval Pace', 'interval800', '3:38']].map(([label, key, placeholder]) => (
+                  <div key={key}>
+                    <label className="text-slate-400 text-sm">{label}</label>
+                    <input type="text" value={tempPaces[key]} onChange={(e) => setTempPaces({ ...tempPaces, [key]: e.target.value })}
+                      className="w-full bg-slate-700 rounded p-2 mt-1" placeholder={placeholder} />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-2 text-sm">
+                {[['Easy', 'easy'], ['Tempo', 'tempo'], ['400m Interval', 'interval400'], ['800m Interval', 'interval800']].map(([label, key]) => (
+                  <div key={key} className="flex justify-between"><span className="text-slate-400">{label}:</span><span>{state.vdotPaces[key]}{key.includes('interval') ? '' : '/mi'}</span></div>
+                ))}
+              </div>
+            )}
+            <p className="text-xs text-slate-500 mt-3">Update after each time trial using runsmartproject.com/calculator</p>
+          </div>
+
+          <div className="bg-slate-800 rounded-lg p-4">
+            <div className="flex justify-between items-center mb-3">
+              <h3 className="font-semibold">Working Weights</h3>
+              {!editingWeights ? (
+                <button onClick={() => { setTempWeights({...state.liftingWeights}); setEditingWeights(true); }} className="text-blue-400"><Icon name="Edit2" size={18} /></button>
+              ) : (
+                <button onClick={saveWeights} className="text-green-400"><Icon name="Save" size={18} /></button>
+              )}
+            </div>
+            
+            {editingWeights ? (
+              <div className="space-y-3">
+                {['bench', 'ohp', 'squat', 'deadlift', 'rows'].map(lift => (
+                  <div key={lift}>
+                    <label className="text-slate-400 text-sm capitalize">{lift}</label>
+                    <input type="number" value={tempWeights[lift]} onChange={(e) => setTempWeights({ ...tempWeights, [lift]: parseInt(e.target.value) || 0 })}
+                      className="w-full bg-slate-700 rounded p-2 mt-1" />
+                  </div>
+                ))}
+                <div className="border-t border-slate-700 pt-3">
+                  <label className="text-slate-400 text-sm">Chinups</label>
+                  <div className="flex gap-2 mt-1">
+                    <select value={tempWeights.chinups.assisted ? 'assisted' : 'weighted'}
+                      onChange={(e) => setTempWeights({ ...tempWeights, chinups: { ...tempWeights.chinups, assisted: e.target.value === 'assisted' } })}
+                      className="bg-slate-700 rounded p-2">
+                      <option value="assisted">Assisted</option>
+                      <option value="weighted">Weighted</option>
+                    </select>
+                    <input type="number" value={tempWeights.chinups.weight}
+                      onChange={(e) => setTempWeights({ ...tempWeights, chinups: { ...tempWeights.chinups, weight: parseInt(e.target.value) || 0 } })}
+                      className="flex-1 bg-slate-700 rounded p-2" placeholder="lbs" />
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-2 text-sm">
+                {['bench', 'ohp', 'squat', 'deadlift', 'rows'].map(lift => (
+                  <div key={lift} className="flex justify-between"><span className="text-slate-400 capitalize">{lift}:</span><span>{state.liftingWeights[lift]} lbs</span></div>
+                ))}
+                <div className="flex justify-between"><span className="text-slate-400">Chinups:</span><span>{state.liftingWeights.chinups.assisted ? `-${state.liftingWeights.chinups.weight}` : `+${state.liftingWeights.chinups.weight}`} lbs</span></div>
+              </div>
+            )}
+          </div>
+
+          <div className="bg-slate-800 rounded-lg p-4">
+            <h3 className="font-semibold mb-3">Weekly Bike Goal</h3>
+            <div className="flex items-center gap-3">
+              <input type="number" value={state.weeklyBikeGoal} onChange={(e) => updateState({ weeklyBikeGoal: parseInt(e.target.value) || 0 })}
+                className="w-24 bg-slate-700 rounded p-2" />
+              <span className="text-slate-400">minutes/week</span>
+            </div>
+          </div>
+
+          <div className="bg-slate-800 rounded-lg p-4">
+            <h3 className="font-semibold mb-3">Plan Progress</h3>
+            <div className="flex justify-between items-center mb-2">
+              <span className="text-slate-400">Current Position:</span>
+              <span>Day {state.currentPlanIndex + 1} of {PLAN_TEMPLATE.length}</span>
+            </div>
+            <div className="flex justify-between items-center mb-2">
+              <span className="text-slate-400">Workouts Logged:</span>
+              <span>{state.completedWorkouts.length}</span>
+            </div>
+            <div className="w-full bg-slate-700 rounded-full h-2 mt-3">
+              <div className="bg-blue-600 h-2 rounded-full" style={{ width: `${(state.currentPlanIndex / PLAN_TEMPLATE.length) * 100}%` }} />
+            </div>
+          </div>
+
+          <button onClick={resetProgress} className="w-full bg-red-700 py-3 rounded-lg">Reset All Progress</button>
+        </div>
+      );
+    }
+
+    // ============================================
+    // WORKOUT LOGGER
+    // ============================================
+    function WorkoutLogger({ type, workout, state, updateState, onClose, advancePlan, getPace }) {
+      const [logData, setLogData] = useState({
+        type, week: workout?.week || Math.floor(state.currentPlanIndex / 7) + 1,
+        planIndex: workout ? PLAN_TEMPLATE.indexOf(workout) : state.currentPlanIndex,
+        date: new Date().toISOString().split('T')[0],
+        duration: workout?.duration || 30, distance: 0, pace: '', avgHR: '',
+        lifts: {}, accessories: [], bikeMinutes: 0, bikeDistance: 0, bikeHR: '', timeTrialResult: '', notes: ''
+      });
+
+      useEffect(() => {
+        if (type === 'liftA' || type === 'liftB') {
+          const lifts = {};
+          const liftOrder = type === 'liftA' ? ['bench', 'chinups', 'squat'] : ['ohp', 'rows', 'deadlift'];
+          liftOrder.forEach(lift => {
+            if (lift === 'chinups') {
+              lifts[lift] = { weight: state.liftingWeights.chinups.weight, assisted: state.liftingWeights.chinups.assisted, sets: [{ reps: 0 }, { reps: 0 }, { reps: 0 }] };
+            } else if (lift === 'deadlift') {
+              lifts[lift] = { weight: state.liftingWeights[lift] || 0, sets: [{ reps: 5 }] };
+            } else {
+              lifts[lift] = { weight: state.liftingWeights[lift] || 0, sets: [{ reps: 5 }, { reps: 5 }, { reps: 5 }] };
+            }
+          });
+          setLogData(prev => ({ ...prev, lifts }));
+        }
+      }, [type, state.liftingWeights]);
+
+      const updateLift = (liftName, field, value, setIndex = null) => {
+        setLogData(prev => {
+          const newLifts = { ...prev.lifts };
+          if (setIndex !== null) newLifts[liftName].sets[setIndex].reps = value;
+          else newLifts[liftName][field] = value;
+          return { ...prev, lifts: newLifts };
+        });
+      };
+
+      const addAccessory = () => setLogData(prev => ({ ...prev, accessories: [...prev.accessories, { name: '', weight: 0, reps: 0 }] }));
+      const updateAccessory = (index, field, value) => {
+        setLogData(prev => {
+          const newAcc = [...prev.accessories];
+          newAcc[index][field] = value;
+          return { ...prev, accessories: newAcc };
+        });
+      };
+      const removeAccessory = (index) => setLogData(prev => ({ ...prev, accessories: prev.accessories.filter((_, i) => i !== index) }));
+
+      const calculatePace = () => {
+        if (logData.duration && logData.distance && logData.distance > 0) {
+          const paceMinutes = logData.duration / logData.distance;
+          const mins = Math.floor(paceMinutes);
+          const secs = Math.round((paceMinutes - mins) * 60);
+          return `${mins}:${secs.toString().padStart(2, '0')}`;
+        }
+        return '';
+      };
+
+      const handleSave = () => {
+        const workoutLog = { ...logData, pace: calculatePace() || logData.pace };
+        let newWeights = { ...state.liftingWeights };
+        
+        if (type === 'liftA' || type === 'liftB') {
+          Object.entries(logData.lifts).forEach(([liftName, liftData]) => {
+            if (liftName === 'chinups') {
+              const lastSetReps = liftData.sets[2]?.reps || 0;
+              if (lastSetReps >= 5) {
+                if (liftData.assisted) {
+                  const newAssist = Math.max(0, liftData.weight - (lastSetReps >= 10 ? 10 : 5));
+                  newWeights.chinups = newAssist === 0 ? { assisted: false, weight: 0 } : { assisted: true, weight: newAssist };
+                } else {
+                  newWeights.chinups = { assisted: false, weight: liftData.weight + (lastSetReps >= 10 ? 5 : 2.5) };
+                }
+              }
+            } else {
+              const lastSetReps = liftData.sets[liftData.sets.length - 1]?.reps || 0;
+              if (lastSetReps >= 5) {
+                const isUpper = ['bench', 'ohp', 'rows'].includes(liftName);
+                const increment = lastSetReps >= 10 ? (isUpper ? 5 : 10) : (isUpper ? 2.5 : 5);
+                newWeights[liftName] = (liftData.weight || state.liftingWeights[liftName]) + increment;
+              }
+            }
+          });
+        }
+
+        let newTimeTrials = [...state.timeTrials];
+        if (workout?.qualityDetails?.type === 'timetrial' && logData.timeTrialResult) {
+          newTimeTrials.push({ week: logData.week, time: logData.timeTrialResult, date: logData.date });
+        }
+
+        updateState({
+          completedWorkouts: [...state.completedWorkouts, workoutLog],
+          liftingWeights: newWeights,
+          timeTrials: newTimeTrials
+        });
+
+        if (logData.planIndex === state.currentPlanIndex) advancePlan();
+        onClose();
+      };
+
+      const renderLiftingForm = () => (
+        <div className="space-y-4">
+          {Object.entries(logData.lifts).map(([liftName, liftData]) => (
+            <div key={liftName} className="bg-slate-700 rounded-lg p-3">
+              <div className="flex justify-between items-center mb-2">
+                <span className="font-semibold capitalize">{liftName}</span>
+                {liftName === 'chinups' ? (
+                  <div className="flex items-center gap-2">
+                    <select value={liftData.assisted ? 'assisted' : 'weighted'}
+                      onChange={(e) => updateLift(liftName, 'assisted', e.target.value === 'assisted')}
+                      className="bg-slate-600 rounded px-2 py-1 text-sm">
+                      <option value="assisted">Assisted</option>
+                      <option value="weighted">Weighted</option>
+                    </select>
+                    <input type="number" value={liftData.weight} onChange={(e) => updateLift(liftName, 'weight', parseInt(e.target.value) || 0)}
+                      className="w-16 bg-slate-600 rounded px-2 py-1 text-center" />
+                    <span className="text-sm text-slate-400">lbs</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <input type="number" value={liftData.weight} onChange={(e) => updateLift(liftName, 'weight', parseInt(e.target.value) || 0)}
+                      className="w-20 bg-slate-600 rounded px-2 py-1 text-center" />
+                    <span className="text-sm text-slate-400">lbs</span>
+                  </div>
+                )}
+              </div>
+              <div className="flex gap-2">
+                {liftData.sets.map((set, idx) => (
+                  <div key={idx} className="flex-1">
+                    <label className="text-xs text-slate-400 block text-center">Set {idx + 1}{idx === liftData.sets.length - 1 ? ' (AMRAP)' : ''}</label>
+                    <input type="number" value={set.reps} onChange={(e) => updateLift(liftName, null, parseInt(e.target.value) || 0, idx)}
+                      className={`w-full bg-slate-600 rounded px-2 py-2 text-center ${idx === liftData.sets.length - 1 ? 'border border-yellow-500' : ''}`} placeholder="reps" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+          <div className="border-t border-slate-600 pt-4">
+            <div className="flex justify-between items-center mb-2">
+              <span className="font-semibold">Accessories</span>
+              <button onClick={addAccessory} className="text-blue-400 text-sm flex items-center gap-1"><Icon name="Plus" size={16} /> Add</button>
+            </div>
+            {logData.accessories.map((acc, idx) => (
+              <div key={idx} className="flex gap-2 mb-2 items-center">
+                <input type="text" value={acc.name} onChange={(e) => updateAccessory(idx, 'name', e.target.value)}
+                  className="flex-1 bg-slate-700 rounded px-2 py-1 text-sm" placeholder="Exercise" />
+                <input type="number" value={acc.weight} onChange={(e) => updateAccessory(idx, 'weight', parseInt(e.target.value) || 0)}
+                  className="w-16 bg-slate-700 rounded px-2 py-1 text-sm text-center" placeholder="lbs" />
+                <input type="number" value={acc.reps} onChange={(e) => updateAccessory(idx, 'reps', parseInt(e.target.value) || 0)}
+                  className="w-12 bg-slate-700 rounded px-2 py-1 text-sm text-center" placeholder="reps" />
+                <button onClick={() => removeAccessory(idx)} className="text-red-400"><Icon name="Trash2" size={16} /></button>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+
+      const renderRunningForm = () => {
+        const q = workout?.qualityDetails;
+        return (
+          <div className="space-y-4">
+            {type === 'quality' && q && (
+              <div className="bg-slate-700 rounded-lg p-3">
+                <p className="text-xs text-slate-400 mb-1">Target Workout:</p>
+                <QualitySessionDisplay quality={q} getPace={getPace} />
+              </div>
+            )}
+            {(type === 'easyRun' || type === 'longRun') && (
+              <div className="bg-slate-700 rounded-lg p-3">
+                <p className="text-xs text-slate-400 mb-1">Target:</p>
+                <p className="font-semibold">{workout?.duration || logData.duration} min @ {getPace('easy')}/mi</p>
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-slate-400 text-sm">Duration (min)</label>
+                <input type="number" value={logData.duration} onChange={(e) => setLogData(prev => ({ ...prev, duration: parseInt(e.target.value) || 0 }))}
+                  className="w-full bg-slate-700 rounded p-2 mt-1" />
+              </div>
+              <div>
+                <label className="text-slate-400 text-sm">Distance (mi)</label>
+                <input type="number" step="0.01" value={logData.distance} onChange={(e) => setLogData(prev => ({ ...prev, distance: parseFloat(e.target.value) || 0 }))}
+                  className="w-full bg-slate-700 rounded p-2 mt-1" />
+              </div>
+            </div>
+            {logData.distance > 0 && (
+              <div className="bg-slate-700 rounded p-3 text-center">
+                <span className="text-slate-400">Calculated Pace: </span>
+                <span className="font-bold text-lg">{calculatePace()}/mi</span>
+              </div>
+            )}
+            <div>
+              <label className="text-slate-400 text-sm">Avg Heart Rate (optional)</label>
+              <input type="number" value={logData.avgHR} onChange={(e) => setLogData(prev => ({ ...prev, avgHR: e.target.value }))}
+                className="w-full bg-slate-700 rounded p-2 mt-1" placeholder="e.g., 145" />
+            </div>
+            {q?.type === 'timetrial' && (
+              <div className="bg-yellow-900 rounded-lg p-3">
+                <label className="text-yellow-400 font-semibold">1.5 Mile Time Trial Result</label>
+                <input type="text" value={logData.timeTrialResult} onChange={(e) => setLogData(prev => ({ ...prev, timeTrialResult: e.target.value }))}
+                  className="w-full bg-slate-700 rounded p-2 mt-1" placeholder="e.g., 10:45" />
+                <p className="text-xs text-yellow-400 mt-2">Update your VDOT paces in Settings after!</p>
+              </div>
+            )}
+          </div>
+        );
+      };
+
+      const renderBikeForm = () => (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-slate-400 text-sm">Duration (min)</label>
+              <input type="number" value={logData.bikeMinutes} onChange={(e) => setLogData(prev => ({ ...prev, bikeMinutes: parseInt(e.target.value) || 0 }))}
+                className="w-full bg-slate-700 rounded p-2 mt-1" />
+            </div>
+            <div>
+              <label className="text-slate-400 text-sm">Distance (mi)</label>
+              <input type="number" step="0.1" value={logData.bikeDistance} onChange={(e) => setLogData(prev => ({ ...prev, bikeDistance: parseFloat(e.target.value) || 0 }))}
+                className="w-full bg-slate-700 rounded p-2 mt-1" />
+            </div>
+          </div>
+          <div>
+            <label className="text-slate-400 text-sm">Avg Heart Rate</label>
+            <input type="number" value={logData.bikeHR} onChange={(e) => setLogData(prev => ({ ...prev, bikeHR: e.target.value }))}
+              className="w-full bg-slate-700 rounded p-2 mt-1" placeholder="Target: 110-130 for Z1" />
+          </div>
+        </div>
+      );
+
+      return (
+        <div className="fixed inset-0 bg-black bg-opacity-80 z-50 flex items-end sm:items-center justify-center">
+          <div className="bg-slate-800 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl">
+            <div className="sticky top-0 bg-slate-800 p-4 border-b border-slate-700 flex justify-between items-center">
+              <h2 className="font-bold text-lg">
+                Log {type === 'liftA' ? 'Lift A' : type === 'liftB' ? 'Lift B' : type === 'easyRun' ? 'Easy Run' : type === 'longRun' ? 'Long Run' : type === 'quality' ? 'Quality Session' : type === 'bike' ? 'Z1 Bike' : 'Workout'}
+              </h2>
+              <button onClick={onClose} className="text-slate-400"><Icon name="X" size={24} /></button>
+            </div>
+            <div className="p-4 space-y-4">
+              <div>
+                <label className="text-slate-400 text-sm">Date</label>
+                <input type="date" value={logData.date} onChange={(e) => setLogData(prev => ({ ...prev, date: e.target.value }))}
+                  className="w-full bg-slate-700 rounded p-2 mt-1" />
+              </div>
+              {(type === 'liftA' || type === 'liftB') && renderLiftingForm()}
+              {(type === 'easyRun' || type === 'longRun' || type === 'quality') && renderRunningForm()}
+              {type === 'bike' && renderBikeForm()}
+              {type === 'rest' && <p className="text-slate-400 text-center py-4">Log any activity, or just skip!</p>}
+              
+              {type !== 'bike' && (
+                <div className="border-t border-slate-700 pt-4">
+                  <div className="flex justify-between items-center mb-2">
+                    <span className="text-slate-400">Add Z1 Bike?</span>
+                    <Icon name="Bike" size={20} className="text-green-400" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input type="number" value={logData.bikeMinutes} onChange={(e) => setLogData(prev => ({ ...prev, bikeMinutes: parseInt(e.target.value) || 0 }))}
+                      className="bg-slate-700 rounded p-2" placeholder="Minutes" />
+                    <input type="number" value={logData.bikeHR} onChange={(e) => setLogData(prev => ({ ...prev, bikeHR: e.target.value }))}
+                      className="bg-slate-700 rounded p-2" placeholder="Avg HR" />
+                  </div>
+                </div>
+              )}
+              
+              <div>
+                <label className="text-slate-400 text-sm">Notes (optional)</label>
+                <textarea value={logData.notes} onChange={(e) => setLogData(prev => ({ ...prev, notes: e.target.value }))}
+                  className="w-full bg-slate-700 rounded p-2 mt-1 h-20" placeholder="How did it feel?" />
+              </div>
+              
+              <button onClick={handleSave} className="w-full bg-green-600 py-3 rounded-lg font-semibold flex items-center justify-center gap-2">
+                <Icon name="Check" size={20} /> Save Workout
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // Render the app
+    ReactDOM.createRoot(document.getElementById('root')).render(<HybridTracker />);
+  </script>
+</body>
+</html>
